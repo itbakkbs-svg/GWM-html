@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Otomasi Penjagaan GWM Cabang</title>
+    <style>
+        :root {
+            --primary: #003366;
+            --secondary: #00509d;
+            --success: #28a745;
+            --danger: #dc3545;
+            --warning: #ffc107;
+            --light: #f8f9fa;
+            --dark: #343a40;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #e9ecef;
+            margin: 0;
+            padding: 20px;
+            color: var(--dark);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+
+        header {
+            border-bottom: 3px solid var(--primary);
+            margin-bottom: 25px;
+            padding-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h2, h3 { color: var(--primary); margin: 0; }
+
+        .control-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            background: var(--light);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+            border: 1px solid #dee2e6;
+        }
+
+        .form-group { display: flex; flex-direction: column; }
+        label { font-weight: bold; margin-bottom: 8px; font-size: 0.9em; color: #555; }
+        select, input {
+            padding: 10px;
+            border: 1px solid #ced4da;
+            border-radius: 5px;
+            font-size: 1em;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 25px;
+            background: white;
+            font-size: 0.9em;
+        }
+
+        th {
+            background-color: var(--primary);
+            color: white;
+            padding: 12px;
+            text-align: center;
+            border: 1px solid #dee2e6;
+        }
+
+        td {
+            padding: 10px;
+            border: 1px solid #dee2e6;
+            text-align: right;
+        }
+
+        .text-left { text-align: left; font-weight: bold; }
+        .highlight-yellow { background-color: #fff9c4; font-weight: bold; }
+        .highlight-green { background-color: #c8e6c9; font-weight: bold; color: #1b5e20; }
+
+        .results-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .card {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 5px solid var(--primary);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            color: white;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 0.8em;
+            margin-bottom: 10px;
+        }
+
+        .btn-group {
+            display: flex;
+            justify-content: flex-end;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+
+        .btn-primary { background: var(--secondary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        .jurnal-entry {
+            font-family: 'Courier New', Courier, monospace;
+            background: #f1f3f5;
+            padding: 15px;
+            border-radius: 5px;
+            font-size: 0.85em;
+            line-height: 1.6;
+        }
+
+        @media print {
+            .control-panel, .btn-group { display: none; }
+            .container { box-shadow: none; width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h2>Otomasi RAK/GWM Cabang</h2>
+        <div id="currentDateDisplay"></div>
+    </header>
+
+    <div class="control-panel">
+        <div class="form-group">
+            <label>Kantor Cabang</label>
+            <select id="branchSelect">
+                <option value="1919901108">001 - MELAWAI</option>
+                <option value="1919902104">002 - BUKITTINGGI</option>
+                <option value="1919903101">003 - SURABAYA</option>
+                <option value="1919904107">004 - BANDUNG</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Periode Tanggal Hari Berjalan</label>
+            <select id="periodSelect" onchange="updateDpkReference()">
+                <option value="1">Tanggal 16 s/d 23 (Gunakan Data DPK Tgl 1-7)</option>
+                <option value="2">Tanggal 24 s/d Akhir Bulan (Gunakan Data DPK Tgl 8-15)</option>
+                <option value="3">Tanggal 1 s/d 7 (Gunakan Data DPK Tgl 16-23)</option>
+                <option value="4">Tanggal 8 s/d 15 (Gunakan Data DPK Tgl 24-Akhir Bulan)</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Posisi RAK GWM Terakhir (Riil)</label>
+            <input type="number" id="actualGwmPosition" value="13435007378" oninput="calculateAll()">
+        </div>
+    </div>
+
+    <h3>1. Perhitungan Rata-Rata DPK (Data 2 Minggu Sebelumnya)</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Keterangan Rekening GL</th>
+                <th>Total Saldo (7 Hari)</th>
+                <th>Rata-Rata Harian</th>
+                <th>Rate GWM (5%)</th>
+                <th>Target Penjagaan GWM</th>
+            </tr>
+        </thead>
+        <tbody id="dpkTableBody">
+            <tr>
+                <td class="text-left">Kewajiban Segera</td>
+                <td><input type="number" class="dpk-val" value="2618822578" oninput="calculateAll()"></td>
+                <td class="avg-val">0</td>
+                <td>5%</td>
+                <td class="target-val">0</td>
+            </tr>
+            <tr>
+                <td class="text-left">Giro Wadiah</td>
+                <td><input type="number" class="dpk-val" value="85704468271" oninput="calculateAll()"></td>
+                <td class="avg-val">0</td>
+                <td>5%</td>
+                <td class="target-val">0</td>
+            </tr>
+            <tr>
+                <td class="text-left">Tabungan / Simpanan / Deposito</td>
+                <td><input type="number" class="dpk-val" value="1743592400783" oninput="calculateAll()"></td>
+                <td class="avg-val">0</td>
+                <td>5%</td>
+                <td class="target-val">0</td>
+            </tr>
+        </tbody>
+        <tfoot>
+            <tr class="highlight-yellow">
+                <td class="text-left">TOTAL DPK / TARGET GWM</td>
+                <td id="totalDpkSum">0</td>
+                <td id="totalAvgSum">0</td>
+                <td>-</td>
+                <td id="finalGwmTarget" class="highlight-green">0</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="results-section">
+        <div class="card">
+            <h3>2. Monitoring Posisi GWM</h3>
+            <hr>
+            <div id="statusBadge" class="status-badge">Menunggu Kalkulasi...</div>
+            <p>Target GWM (By System): <strong id="displayTarget">0</strong></p>
+            <p>Posisi Riil RAK GWM: <strong id="displayActual">0</strong></p>
+            <p>Selisih Kelebihan/Kekurangan: <strong id="displayDiff">0</strong></p>
+            <small>*Berdasarkan perhitungan Rate 5.00%</small>
+        </div>
+
+        <div class="card">
+            <h3>3. Simulasi Jurnal Otomatis</h3>
+            <hr>
+            <p><strong>Sisi Cabang:</strong></p>
+            <div id="jurnalCabang" class="jurnal-entry"></div>
+            <p style="margin-top: 10px;"><strong>Sisi Kantor Pusat:</strong></p>
+            <div id="jurnalPusat" class="jurnal-entry"></div>
+        </div>
+    </div>
+
+    <div class="btn-group">
+        <button class="btn btn-secondary" onclick="window.print()">Cetak Laporan</button>
+        <button class="btn btn-success" onclick="alert('Data berhasil diposting ke Core Banking sistem otomatis.')">Proses Posting Jurnal</button>
+    </div>
+</div>
+
+<script>
+    // Format Rupiah
+    const formatIDR = (num) => {
+        return new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            minimumFractionDigits: 2
+        }).format(num);
+    };
+
+    function calculateAll() {
+        const dpkInputs = document.querySelectorAll('.dpk-val');
+        const avgOutputs = document.querySelectorAll('.avg-val');
+        const targetOutputs = document.querySelectorAll('.target-val');
+        
+        let totalDpk = 0;
+        let totalAvg = 0;
+        let totalTarget = 0;
+
+        dpkInputs.forEach((input, index) => {
+            const val = parseFloat(input.value) || 0;
+            const avg = val / 7; // Dibagi 7 hari
+            const target = avg * 0.05; // Rate 5%
+
+            avgOutputs[index].innerText = formatIDR(avg);
+            targetOutputs[index].innerText = formatIDR(target);
+
+            totalDpk += val;
+            totalAvg += avg;
+            totalTarget += target;
+        });
+
+        document.getElementById('totalDpkSum').innerText = formatIDR(totalDpk);
+        document.getElementById('totalAvgSum').innerText = formatIDR(totalAvg);
+        document.getElementById('finalGwmTarget').innerText = formatIDR(totalTarget);
+        
+        updateMonitoring(totalTarget);
+    }
+
+    function updateMonitoring(target) {
+        const actual = parseFloat(document.getElementById('actualGwmPosition').value) || 0;
+        const diff = actual - target;
+        const statusBadge = document.getElementById('statusBadge');
+        
+        document.getElementById('displayTarget').innerText = formatIDR(target);
+        document.getElementById('displayActual').innerText = formatIDR(actual);
+        document.getElementById('displayDiff').innerText = formatIDR(Math.abs(diff));
+
+        const coaCabang = document.getElementById('branchSelect').value;
+        const branchName = document.getElementById('branchSelect').options[document.getElementById('branchSelect').selectedIndex].text;
+        
+        if (diff >= 0) {
+            // MENANG (Kelebihan)
+            statusBadge.innerText = "Status: MENANG (KELEBIHAN)";
+            statusBadge.style.backgroundColor = "var(--success)";
+            
+            document.getElementById('jurnalCabang').innerHTML = 
+                `D. RAK GWM Cabang-KP (${coaCabang})<br>` +
+                `C. RAK Reg Cabang-KP<br>` +
+                `Nominal: ${formatIDR(Math.abs(diff))}`;
+                
+            document.getElementById('jurnalPusat').innerHTML = 
+                `D. RAK Reg KP- Cabang<br>` +
+                `C. RAK GWM KP-Cabang (${coaCabang})<br>` +
+                `Nominal: ${formatIDR(Math.abs(diff))}`;
+        } else {
+            // KALAH (Kekurangan)
+            statusBadge.innerText = "Status: KALAH (KEKURANGAN)";
+            statusBadge.style.backgroundColor = "var(--danger)";
+            
+            document.getElementById('jurnalCabang').innerHTML = 
+                `D. RAK Reg Cabang-KP<br>` +
+                `C. RAK GWM Cabang-KP (${coaCabang})<br>` +
+                `Nominal: ${formatIDR(Math.abs(diff))}`;
+                
+            document.getElementById('jurnalPusat').innerHTML = 
+                `D. RAK GWM KP-Cabang (${coaCabang})<br>` +
+                `C. RAK Reg KP- Cabang<br>` +
+                `Nominal: ${formatIDR(Math.abs(diff))}`;
+        }
+    }
+
+    function updateDpkReference() {
+        // Logika visual untuk membantu user mengetahui periode data mana yang ditarik
+        calculateAll();
+    }
+
+    // Initialize
+    window.onload = () => {
+        const now = new Date();
+        document.getElementById('currentDateDisplay').innerText = now.toLocaleDateString('id-ID', { 
+            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' 
+        });
+        calculateAll();
+    };
+</script>
+
+</body>
+</html>
